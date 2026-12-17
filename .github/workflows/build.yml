@@ -34,26 +34,27 @@ jobs:
             rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 cmake \
             libelf-dev libdw-dev cpio
 
-      - name: Cache toolchains
-        id: cache-toolchains
+      - name: Setup AOSP Clang r547379 (Google official archive)
+        run: |
+          mkdir -p "$HOME/toolchains/linux-x86/clang-r547379"
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+            -o "$HOME/clang-r547379.tar.gz"
+          tar -xzf "$HOME/clang-r547379.tar.gz" -C "$HOME/toolchains/linux-x86/clang-r547379"
+          rm -f "$HOME/clang-r547379.tar.gz"
+          "$HOME/toolchains/linux-x86/clang-r547379/bin/clang" --version | head -1
+
+      - name: Cache GCC 4.9 toolchains
+        id: cache-gcc
         uses: actions/cache@v4
         with:
           path: |
-            ~/toolchains/linux-x86/clang-r547379
             ~/toolchains/aarch64-linux-android-4.9
             ~/toolchains/arm-linux-androideabi-4.9
-          key: nabu-crd17-toolchains-clang-r547379-gcc49-v1
-
-      - name: Setup AOSP Clang r547379
-        if: steps.cache-toolchains.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p "$HOME/toolchains/linux-x86"
-          git clone --depth=1 https://github.com/KiTTYsh/android_prebuilts_clang_host_linux-x86_clang-r547379 \
-            "$HOME/toolchains/linux-x86/clang-r547379"
-          "$HOME/toolchains/linux-x86/clang-r547379/bin/clang" --version | head -1
+          key: nabu-crd17-gcc49-toolchains-v1
 
       - name: Setup GCC 4.9 toolchains
-        if: steps.cache-toolchains.outputs.cache-hit != 'true'
+        if: steps.cache-gcc.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/toolchains"
           git clone --depth=1 -b lineage-19.1 \

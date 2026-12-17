@@ -22,7 +22,7 @@ GCC64_DIR="${GCC64_DIR:-$HOME/toolchains/aarch64-linux-android-4.9}"
 GCC32_DIR="${GCC32_DIR:-$HOME/toolchains/arm-linux-androideabi-4.9}"
 
 for tool in "$CLANG_DIR/bin/clang" "$CLANG_DIR/bin/ld.lld" \
-            "$GCC64_DIR/bin/aarch64-linux-androidkernel-gcc" \
+            "$GCC64_DIR/bin/aarch64-linux-android-gcc" \
             "$GCC32_DIR/bin/arm-linux-androideabi-gcc"; do
   [ -e "$tool" ] || { echo "missing toolchain: $tool" >&2; exit 2; }
 done
@@ -58,7 +58,10 @@ KCONFIG_CONFIG="$OUT_DIR/.config" \
 export PATH="$CLANG_DIR/bin:$GCC64_DIR/bin:$GCC32_DIR/bin:$PATH"
 export ARCH=arm64
 export SUBARCH=arm64
-export CROSS_COMPILE=aarch64-linux-androidkernel-
+# NOTE: old kernels derive clang's --target from CROSS_COMPILE (notdir), so
+# the prefix must be a valid triple: "aarch64-linux-androidkernel" is rejected
+# by clang 20 ("version 'kernel' in target triple ... is invalid").
+export CROSS_COMPILE=aarch64-linux-android-
 export CROSS_COMPILE_ARM32=arm-linux-androideabi-
 export CLANG_TRIPLE=aarch64-linux-gnu-
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build}"

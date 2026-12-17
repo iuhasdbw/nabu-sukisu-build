@@ -1,0 +1,84 @@
+name: Build nabu crDroid 17 kernel with SukiSU Nova
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Build SukiSU Nova kernel (nabu / crDroid 17)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Free disk space and setup swap
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          sudo fallocate -l 16G /mnt/swapfile || sudo dd if=/dev/zero of=/mnt/swapfile bs=1M count=16384
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          df -h / /mnt
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex gawk \
+            git gnupg gperf imagemagick libncurses-dev lib32readline-dev lib32z1-dev \
+            liblz4-tool libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush \
+            rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 cmake \
+            libelf-dev libdw-dev cpio
+
+      - name: Cache toolchains
+        id: cache-toolchains
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/toolchains/linux-x86/clang-r547379
+            ~/toolchains/aarch64-linux-android-4.9
+            ~/toolchains/arm-linux-androideabi-4.9
+          key: nabu-crd17-toolchains-clang-r547379-gcc49-v1
+
+      - name: Setup AOSP Clang r547379
+        if: steps.cache-toolchains.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/toolchains/linux-x86"
+          git clone --depth=1 https://github.com/KiTTYsh/android_prebuilts_clang_host_linux-x86_clang-r547379 \
+            "$HOME/toolchains/linux-x86/clang-r547379"
+          "$HOME/toolchains/linux-x86/clang-r547379/bin/clang" --version | head -1
+
+      - name: Setup GCC 4.9 toolchains
+        if: steps.cache-toolchains.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/toolchains"
+          git clone --depth=1 -b lineage-19.1 \
+            https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 \
+            "$HOME/toolchains/aarch64-linux-android-4.9"
+          git clone --depth=1 -b lineage-19.1 \
+            https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 \
+            "$HOME/toolchains/arm-linux-androideabi-4.9"
+          cd "$HOME/toolchains/aarch64-linux-android-4.9/bin"
+          for f in aarch64-linux-android-*; do
+            target="${f/aarch64-linux-android-/aarch64-linux-androidkernel-}"
+            [ -e "$target" ] || ln -s "$f" "$target"
+          done
+
+      - name: Build kernel
+        run: |
+          chmod +x scripts/build.sh
+          JOBS=$(nproc) ./scripts/build.sh
+
+      - name: Upload Image.gz
+        uses: actions/upload-artifact@v4
+        with:
+          name: nabu-crd17-sukisu-kernel
+          path: |
+            out/artifacts/Image.gz
+            out/artifacts/kernelrelease
+            out/artifacts/config.built
+          retention-days: 30

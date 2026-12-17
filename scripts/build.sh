@@ -21,8 +21,10 @@ CLANG_DIR="${CLANG_DIR:-$HOME/toolchains/linux-x86/clang-r547379}"
 GCC64_DIR="${GCC64_DIR:-$HOME/toolchains/aarch64-linux-android-4.9}"
 GCC32_DIR="${GCC32_DIR:-$HOME/toolchains/arm-linux-androideabi-4.9}"
 
-for tool in "$CLANG_DIR/bin/clang" "$CLANG_DIR/bin/ld.lld"; do
-  [ -x "$tool" ] || { echo "missing toolchain: $tool" >&2; exit 2; }
+for tool in "$CLANG_DIR/bin/clang" "$CLANG_DIR/bin/ld.lld" \
+            "$GCC64_DIR/bin/aarch64-linux-androidkernel-gcc" \
+            "$GCC32_DIR/bin/arm-linux-androideabi-gcc"; do
+  [ -e "$tool" ] || { echo "missing toolchain: $tool" >&2; exit 2; }
 done
 
 echo "==> Fetching kernel $KERNEL_COMMIT"
@@ -59,20 +61,30 @@ export SUBARCH=arm64
 export CROSS_COMPILE=aarch64-linux-androidkernel-
 export CROSS_COMPILE_ARM32=arm-linux-androideabi-
 export CLANG_TRIPLE=aarch64-linux-gnu-
-export CC="clang"
-export LD="ld.lld"
-export AR="llvm-ar"
-export NM="llvm-nm"
-export OBJCOPY="llvm-objcopy"
-export OBJDUMP="llvm-objdump"
-export STRIP="llvm-strip"
-export HOSTCC=clang
-export HOSTCXX=clang++
-export HOSTLD=ld.lld
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-github-actions}"
 
-make -C "$KERNEL_DIR" O="$OUT_DIR" olddefconfig
+# Toolchain variables must be passed on the make command line: the kernel
+# Makefile assigns CC/LD/AR/... unconditionally, which overrides env vars.
+make_kernel() {
+  make -C "$KERNEL_DIR" O="$OUT_DIR" \
+    ARCH="$ARCH" \
+    CC="$CLANG_DIR/bin/clang" \
+    LD="$CLANG_DIR/bin/ld.lld" \
+    AR="$CLANG_DIR/bin/llvm-ar" \
+    NM="$CLANG_DIR/bin/llvm-nm" \
+    OBJCOPY="$CLANG_DIR/bin/llvm-objcopy" \
+    OBJDUMP="$CLANG_DIR/bin/llvm-objdump" \
+    STRIP="$CLANG_DIR/bin/llvm-strip" \
+    READELF="$CLANG_DIR/bin/llvm-readelf" \
+    HOSTCC=gcc HOSTCXX=g++ \
+    CLANG_TRIPLE="$CLANG_TRIPLE" \
+    CROSS_COMPILE="$CROSS_COMPILE" \
+    CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+    "$@"
+}
+
+make_kernel olddefconfig
 
 echo "==> Config check"
 grep -qx 'CONFIG_KSU=y' "$OUT_DIR/.config"
@@ -81,10 +93,10 @@ grep -qx 'CONFIG_KALLSYMS_ALL=y' "$OUT_DIR/.config"
 grep -qx 'CONFIG_SECURITY_SELINUX=y' "$OUT_DIR/.config"
 
 echo "==> Building Image.gz"
-make -C "$KERNEL_DIR" O="$OUT_DIR" -j"$JOBS" Image.gz
+make_kernel -j"$JOBS" Image.gz
 
 echo "==> Build result"
-make -C "$KERNEL_DIR" O="$OUT_DIR" -s kernelrelease > "$OUT_DIR/kernelrelease"
+make_kernel -s kernelrelease > "$OUT_DIR/kernelrelease"
 cat "$OUT_DIR/kernelrelease"
 ls -l "$OUT_DIR/arch/arm64/boot/Image.gz"
 mkdir -p "$OUT_DIR/artifacts"

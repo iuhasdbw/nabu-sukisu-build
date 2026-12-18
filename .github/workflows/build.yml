@@ -40,21 +40,21 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            ~/toolchains/linux-x86/clang-r547379
+            ~/toolchains/linux-x86/clang-r596125
             ~/toolchains/aarch64-linux-android-4.9
             ~/toolchains/arm-linux-androideabi-4.9
-          key: nabu-crd17-toolchains-v2
+          key: nabu-crd17-toolchains-v3
 
-      - name: Setup AOSP Clang r547379 (Google official archive)
+      - name: Setup AOSP Clang r596125 (same as stock kernel, android17-release)
         if: steps.cache-toolchains.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$HOME/toolchains/linux-x86/clang-r547379"
+          mkdir -p "$HOME/toolchains/linux-x86/clang-r596125"
           curl -fsSL --retry 3 --retry-delay 5 \
-            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
-            -o "$HOME/clang-r547379.tar.gz"
-          tar -xzf "$HOME/clang-r547379.tar.gz" -C "$HOME/toolchains/linux-x86/clang-r547379"
-          rm -f "$HOME/clang-r547379.tar.gz"
-          "$HOME/toolchains/linux-x86/clang-r547379/bin/clang" --version | head -1
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android17-release/clang-r596125.tar.gz" \
+            -o "$HOME/clang-r596125.tar.gz"
+          tar -xzf "$HOME/clang-r596125.tar.gz" -C "$HOME/toolchains/linux-x86/clang-r596125"
+          rm -f "$HOME/clang-r596125.tar.gz"
+          "$HOME/toolchains/linux-x86/clang-r596125/bin/clang" --version | head -1
 
       - name: Setup GCC 4.9 toolchains
         if: steps.cache-toolchains.outputs.cache-hit != 'true'
@@ -77,18 +77,18 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            ~/toolchains/linux-x86/clang-r547379
+            ~/toolchains/linux-x86/clang-r596125
             ~/toolchains/aarch64-linux-android-4.9
             ~/toolchains/arm-linux-androideabi-4.9
-          key: nabu-crd17-toolchains-v2
+          key: nabu-crd17-toolchains-v3
 
       - name: Restore ccache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-nabu-crd17-builtin-${{ github.run_id }}
+          key: ccache-nabu-crd17-r596125-${{ github.run_id }}
           restore-keys: |
-            ccache-nabu-crd17-builtin-
+            ccache-nabu-crd17-r596125-
 
       - name: Build kernel
         env:
@@ -110,7 +110,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-nabu-crd17-builtin-${{ github.run_id }}
+          key: ccache-nabu-crd17-r596125-${{ github.run_id }}
 
       - name: Upload Image.gz
         uses: actions/upload-artifact@v4

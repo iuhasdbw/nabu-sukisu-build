@@ -20,7 +20,7 @@ KERNEL_COMMIT="f3f07e3a41785202e990bcd87e6087264fe31d96"
 SUKISU_REPO="https://github.com/SukiSU-Nova/SukiSU-Nova.git"
 SUKISU_BRANCH="builtin"
 
-CLANG_DIR="${CLANG_DIR:-$HOME/toolchains/linux-x86/clang-r547379}"
+CLANG_DIR="${CLANG_DIR:-$HOME/toolchains/linux-x86/clang-r596125}"
 GCC64_DIR="${GCC64_DIR:-$HOME/toolchains/aarch64-linux-android-4.9}"
 GCC32_DIR="${GCC32_DIR:-$HOME/toolchains/arm-linux-androideabi-4.9}"
 

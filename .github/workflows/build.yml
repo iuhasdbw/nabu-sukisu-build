@@ -41,9 +41,7 @@ jobs:
         with:
           path: |
             ~/toolchains/linux-x86/clang-r596125
-            ~/toolchains/aarch64-linux-android-4.9
-            ~/toolchains/arm-linux-androideabi-4.9
-          key: nabu-crd17-toolchains-v3
+          key: nabu-crd17-toolchains-v4
 
       - name: Setup AOSP Clang r596125 (same as stock kernel, android17-release)
         if: steps.cache-toolchains.outputs.cache-hit != 'true'
@@ -56,39 +54,21 @@ jobs:
           rm -f "$HOME/clang-r596125.tar.gz"
           "$HOME/toolchains/linux-x86/clang-r596125/bin/clang" --version | head -1
 
-      - name: Setup GCC 4.9 toolchains
-        if: steps.cache-toolchains.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p "$HOME/toolchains"
-          git clone --depth=1 -b lineage-19.1 \
-            https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 \
-            "$HOME/toolchains/aarch64-linux-android-4.9"
-          git clone --depth=1 -b lineage-19.1 \
-            https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 \
-            "$HOME/toolchains/arm-linux-androideabi-4.9"
-          cd "$HOME/toolchains/aarch64-linux-android-4.9/bin"
-          for f in aarch64-linux-android-*; do
-            target="${f/aarch64-linux-android-/aarch64-linux-androidkernel-}"
-            [ -e "$target" ] || ln -s "$f" "$target"
-          done
-
       - name: Save toolchains cache
         if: steps.cache-toolchains.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             ~/toolchains/linux-x86/clang-r596125
-            ~/toolchains/aarch64-linux-android-4.9
-            ~/toolchains/arm-linux-androideabi-4.9
-          key: nabu-crd17-toolchains-v3
+          key: nabu-crd17-toolchains-v4
 
       - name: Restore ccache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-nabu-crd17-r596125-${{ github.run_id }}
+          key: ccache-nabu-crd17-gnutriple-${{ github.run_id }}
           restore-keys: |
-            ccache-nabu-crd17-r596125-
+            ccache-nabu-crd17-gnutriple-
 
       - name: Build kernel
         env:
@@ -110,7 +90,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-nabu-crd17-r596125-${{ github.run_id }}
+          key: ccache-nabu-crd17-gnutriple-${{ github.run_id }}
 
       - name: Upload Image.gz
         uses: actions/upload-artifact@v4

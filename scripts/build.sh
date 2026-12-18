@@ -21,12 +21,8 @@ SUKISU_REPO="https://github.com/SukiSU-Nova/SukiSU-Nova.git"
 SUKISU_BRANCH="builtin"
 
 CLANG_DIR="${CLANG_DIR:-$HOME/toolchains/linux-x86/clang-r596125}"
-GCC64_DIR="${GCC64_DIR:-$HOME/toolchains/aarch64-linux-android-4.9}"
-GCC32_DIR="${GCC32_DIR:-$HOME/toolchains/arm-linux-androideabi-4.9}"
 
-for tool in "$CLANG_DIR/bin/clang" "$CLANG_DIR/bin/ld.lld" \
-            "$GCC64_DIR/bin/aarch64-linux-android-gcc" \
-            "$GCC32_DIR/bin/arm-linux-androideabi-gcc"; do
+for tool in "$CLANG_DIR/bin/clang" "$CLANG_DIR/bin/ld.lld" "$CLANG_DIR/bin/llvm-ar"; do
   [ -e "$tool" ] || { echo "missing toolchain: $tool" >&2; exit 2; }
 done
 
@@ -77,40 +73,35 @@ if [ "$CONTROL" != "1" ]; then
     "$OUT_DIR/.config" "$REPO_ROOT/config/sukisu.config"
 fi
 
-export PATH="$CLANG_DIR/bin:$GCC64_DIR/bin:$GCC32_DIR/bin:$PATH"
+export PATH="$CLANG_DIR/bin:$PATH"
 export ARCH=arm64
 export SUBARCH=arm64
-# NOTE: old kernels derive clang's --target from CROSS_COMPILE (notdir), so
-# the prefix must be a valid triple: "aarch64-linux-androidkernel" is rejected
-# by clang 20 ("version 'kernel' in target triple ... is invalid").
-export CROSS_COMPILE=aarch64-linux-android-
-export CROSS_COMPILE_ARM32=arm-linux-androideabi-
-export CLANG_TRIPLE=aarch64-linux-gnu-
-export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build}"
-export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-github-actions}"
 
-CC_CMD="$CLANG_DIR/bin/clang"
+# IMPORTANT: match the official crDroid/Lineage build exactly (see vendor
+# build/tasks/kernel.mk + config/BoardConfigKernel.mk):
+#   * LLVM=1 LLVM_IAS=1, CC="ccache clang", LD=ld.lld
+#   * CROSS_COMPILE is NOT set -> the 4.14 Makefile derives clang's --target
+#     from CLANG_TARGET_FLAGS_arm64 = aarch64-linux-gnu.
+#   If CROSS_COMPILE=aarch64-linux-android- is passed instead, clang gets
+#   --target=aarch64-linux-android which defines __ANDROID__ for the whole
+#   kernel and changes compiler defaults -> kernel does not boot.
+#   CLANG_TRIPLE and KBUILD_BUILD_USER/HOST match the official build too.
+export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build-user}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-build-host}"
+
+CC_CMD="clang"
 if [ -n "${CCACHE:-}" ]; then
-  CC_CMD="${CCACHE} $CC_CMD"
+  CC_CMD="${CCACHE} clang"
 fi
 
-# Toolchain variables must be passed on the make command line: the kernel
-# Makefile assigns CC/LD/AR/... unconditionally, which overrides env vars.
 make_kernel() {
   make -C "$KERNEL_DIR" O="$OUT_DIR" \
     ARCH="$ARCH" \
+    LLVM=1 LLVM_IAS=1 \
     CC="$CC_CMD" \
-    LD="$CLANG_DIR/bin/ld.lld" \
-    AR="$CLANG_DIR/bin/llvm-ar" \
-    NM="$CLANG_DIR/bin/llvm-nm" \
-    OBJCOPY="$CLANG_DIR/bin/llvm-objcopy" \
-    OBJDUMP="$CLANG_DIR/bin/llvm-objdump" \
-    STRIP="$CLANG_DIR/bin/llvm-strip" \
-    READELF="$CLANG_DIR/bin/llvm-readelf" \
-    HOSTCC=gcc HOSTCXX=g++ \
-    CLANG_TRIPLE="$CLANG_TRIPLE" \
-    CROSS_COMPILE="$CROSS_COMPILE" \
-    CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+    LD=ld.lld \
+    CLANG_TRIPLE=aarch64-linux-gnu- \
+    HOSTCC=clang HOSTCXX=clang++ \
     "$@"
 }
 

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - control
 
 jobs:
   build:
@@ -91,6 +92,7 @@ jobs:
 
       - name: Build kernel
         env:
+          CONTROL: ${{ github.ref_name == 'control' && '1' || '0' }}
           CCACHE: ccache
           CCACHE_DIR: /home/runner/.cache/ccache
           CCACHE_MAXSIZE: 6G

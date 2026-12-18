@@ -43,8 +43,15 @@ git clone --depth 1 -b "$SUKISU_BRANCH" "$SUKISU_REPO" "$SUKISU_DIR"
 echo "==> Applying manual hook patches"
 git -C "$KERNEL_DIR" apply --verbose "$REPO_ROOT/patches/ksu-hooks.patch"
 
+# --- SukiSU builtin branch compatibility fixes for 4.14 ---
 # 4.14 has no linux/static_call.h (introduced in 5.10); the include is unused here
 sed -i '/#include <linux\/static_call.h>/d' "$SUKISU_DIR/kernel/kernel_includes.h"
+# Makefile passes -DKSU_NO_PREINIT; preinit.h defines it to an empty token too -> -Wmacro-redefined
+sed -i 's/^#define KSU_NO_PREINIT$/#define KSU_NO_PREINIT 1/' "$SUKISU_DIR/kernel/preinit/common/preinit.h"
+# KPM is not supported on 4.14 (builds against 5.10+ only) -> compile it out
+sed -i 's/^#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 0)$/#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)/' "$SUKISU_DIR/kernel/kernel_compat.h"
+# pol/old_pol are only used on >= 5.10; avoid -Werror=unused-variable
+sed -i 's/struct selinux_policy \*pol, \*old_pol;/struct selinux_policy *pol __maybe_unused, *old_pol __maybe_unused;/g' "$SUKISU_DIR/kernel/selinux/rules.c"
 
 echo "==> Integrating SukiSU into drivers/kernelsu"
 ln -sfn "$SUKISU_DIR/kernel" "$KERNEL_DIR/drivers/kernelsu"

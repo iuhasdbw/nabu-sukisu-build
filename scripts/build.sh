@@ -43,6 +43,9 @@ git clone --depth 1 -b "$SUKISU_BRANCH" "$SUKISU_REPO" "$SUKISU_DIR"
 echo "==> Applying manual hook patches"
 git -C "$KERNEL_DIR" apply --verbose "$REPO_ROOT/patches/ksu-hooks.patch"
 
+# 4.14 has no linux/static_call.h (introduced in 5.10); the include is unused here
+sed -i '/#include <linux\/static_call.h>/d' "$SUKISU_DIR/kernel/kernel_includes.h"
+
 echo "==> Integrating SukiSU into drivers/kernelsu"
 ln -sfn "$SUKISU_DIR/kernel" "$KERNEL_DIR/drivers/kernelsu"
 if ! grep -q "kernelsu" "$KERNEL_DIR/drivers/Makefile"; then

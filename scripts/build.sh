@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build crDroid 17.0 kernel (4.14.357) for Xiaomi Pad 5 (nabu) with SukiSU Nova built-in.
+# Uses the SukiSU "builtin" branch (manual hooks, no kprobes) — the proven path for 4.14 non-GKI.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,9 +14,9 @@ JOBS="${JOBS:-$(nproc)}"
 KERNEL_REPO="https://github.com/crdroidandroid/android_kernel_xiaomi_sm8150.git"
 KERNEL_COMMIT="f3f07e3a41785202e990bcd87e6087264fe31d96"
 
-# SukiSU Nova builtin-new branch: no kprobes needed, syscall table hook for <= 4.14
+# SukiSU Nova builtin branch: manual hooks, compatible with 4.14 non-GKI (no CONFIG_KPROBES needed)
 SUKISU_REPO="https://github.com/SukiSU-Nova/SukiSU-Nova.git"
-SUKISU_BRANCH="builtin-new"
+SUKISU_BRANCH="builtin"
 
 CLANG_DIR="${CLANG_DIR:-$HOME/toolchains/linux-x86/clang-r547379}"
 GCC64_DIR="${GCC64_DIR:-$HOME/toolchains/aarch64-linux-android-4.9}"
@@ -38,6 +39,9 @@ git -C "$KERNEL_DIR" checkout -q FETCH_HEAD
 echo "==> Fetching SukiSU Nova ($SUKISU_BRANCH)"
 rm -rf "$SUKISU_DIR"
 git clone --depth 1 -b "$SUKISU_BRANCH" "$SUKISU_REPO" "$SUKISU_DIR"
+
+echo "==> Applying manual hook patches"
+git -C "$KERNEL_DIR" apply --verbose "$REPO_ROOT/patches/ksu-hooks.patch"
 
 echo "==> Integrating SukiSU into drivers/kernelsu"
 ln -sfn "$SUKISU_DIR/kernel" "$KERNEL_DIR/drivers/kernelsu"
@@ -67,12 +71,17 @@ export CLANG_TRIPLE=aarch64-linux-gnu-
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-github-actions}"
 
+CC_CMD="$CLANG_DIR/bin/clang"
+if [ -n "${CCACHE:-}" ]; then
+  CC_CMD="${CCACHE} $CC_CMD"
+fi
+
 # Toolchain variables must be passed on the make command line: the kernel
 # Makefile assigns CC/LD/AR/... unconditionally, which overrides env vars.
 make_kernel() {
   make -C "$KERNEL_DIR" O="$OUT_DIR" \
     ARCH="$ARCH" \
-    CC="$CLANG_DIR/bin/clang" \
+    CC="$CC_CMD" \
     LD="$CLANG_DIR/bin/ld.lld" \
     AR="$CLANG_DIR/bin/llvm-ar" \
     NM="$CLANG_DIR/bin/llvm-nm" \
@@ -91,7 +100,10 @@ make_kernel olddefconfig
 
 echo "==> Config check"
 grep -qx 'CONFIG_KSU=y' "$OUT_DIR/.config"
-grep -qx 'CONFIG_KSU_TAMPER_SYSCALL_TABLE=y' "$OUT_DIR/.config"
+if grep -qx 'CONFIG_KSU_SUSFS=y' "$OUT_DIR/.config"; then
+  echo "ERROR: CONFIG_KSU_SUSFS must be disabled for manual hooks" >&2
+  exit 1
+fi
 grep -qx 'CONFIG_KALLSYMS_ALL=y' "$OUT_DIR/.config"
 grep -qx 'CONFIG_SECURITY_SELINUX=y' "$OUT_DIR/.config"
 
